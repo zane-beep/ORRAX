@@ -16,6 +16,10 @@ const DAILY_LIMIT = 26;
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 const GEMINI_MODEL = process.env.GEMINI_TEXT_MODEL || "gemini-3.8-flash";
+const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN || "";
+const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "";
+const CLOUDFLARE_AI_MODEL = process.env.CLOUDFLARE_AI_MODEL || "@cf/meta/llama-3.1-8b-instruct";
+const ENABLE_GEMINI_FALLBACK = process.env.ENABLE_GEMINI_FALLBACK === "true";
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "";
 const GROQ_API_KEY = process.env.GROQ_API_KEY || "";
 const DAHL_API_KEY = process.env.DAHL_API_KEY || "";
@@ -1258,6 +1262,54 @@ async function callGemini(
 
 
 /* =========================================================
+   CLOUDFLARE WORKERS AI
+========================================================= */
+
+async function callCloudflareAI(
+  prompt,
+  history
+) {
+  if (!CLOUDFLARE_API_TOKEN || !CLOUDFLARE_ACCOUNT_ID) {
+    throw new Error("NO_CLOUDFLARE_AI_CONFIG");
+  }
+
+  const { data } = await fetchJson(
+    `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/run/${encodeURIComponent(CLOUDFLARE_AI_MODEL)}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${CLOUDFLARE_API_TOKEN}`
+      },
+      body: JSON.stringify({
+        messages: [
+          {
+            role: "system",
+            content: SYSTEM_INSTRUCTION
+          },
+          ...buildMessages(prompt, history)
+        ],
+        max_tokens: 900,
+        temperature: 0.6
+      })
+    },
+    2
+  );
+
+  const text =
+    data?.result?.response?.trim() ||
+    data?.result?.output_text?.trim() ||
+    "";
+
+  if (!text) {
+    throw new Error("EMPTY_CLOUDFLARE_AI_RESPONSE");
+  }
+
+  return text;
+}
+
+
+/* =========================================================
    XKIRO
 ========================================================= */
 
@@ -1772,12 +1824,11 @@ export default async function handler(
     const providers = [
 
       [
-        "gemini",
+        "cloudflare-workers-ai",
         () =>
-          callGemini(
-            geminiPrompt,
-            history,
-            files.mediaParts
+          callCloudflareAI(
+            fallbackPrompt,
+            history
           )
       ],
 
@@ -1800,6 +1851,18 @@ export default async function handler(
             history
           )
       ],
+
+    if (ENABLE_GEMINI_FALLBACK) {
+      providers.push([
+        "gemini",
+        () =>
+          callGemini(
+            geminiPrompt,
+            history,
+            files.mediaParts
+          )
+      ]);
+    }
 
       [
         "dahl",
