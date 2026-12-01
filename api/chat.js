@@ -1852,18 +1852,6 @@ export default async function handler(
           )
       ],
 
-    if (ENABLE_GEMINI_FALLBACK) {
-      providers.push([
-        "gemini",
-        () =>
-          callGemini(
-            geminiPrompt,
-            history,
-            files.mediaParts
-          )
-      ]);
-    }
-
       [
         "dahl",
         () =>
@@ -1882,6 +1870,18 @@ export default async function handler(
           )
       ]
     ];
+
+    if (ENABLE_GEMINI_FALLBACK) {
+      providers.push([
+        "gemini",
+        () =>
+          callGemini(
+            geminiPrompt,
+            history,
+            files.mediaParts
+          )
+      ]);
+    }
 
 
     if (
