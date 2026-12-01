@@ -1274,7 +1274,7 @@ async function callCloudflareAI(
   }
 
   const { data } = await fetchJson(
-    `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/run/${encodeURIComponent(CLOUDFLARE_AI_MODEL)}`,
+    `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/run/${CLOUDFLARE_AI_MODEL}`,
     {
       method: "POST",
       headers: {
