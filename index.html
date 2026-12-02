@@ -863,6 +863,34 @@
             letter-spacing:1px
         }
 
+        /* Subtle moving highlight, limited to the current progress label */
+        #thinkingStage{
+            display:inline-block;
+            color:transparent;
+            background:linear-gradient(
+                100deg,
+                var(--cyan-glow) 0%,
+                var(--cyan-glow) 38%,
+                #ffffff 50%,
+                var(--cyan-glow) 62%,
+                var(--cyan-glow) 100%
+            );
+            background-size:220% 100%;
+            background-position:100% 0;
+            -webkit-background-clip:text;
+            background-clip:text;
+            animation:thinkingTextShine 2.2s linear infinite
+        }
+
+        @keyframes thinkingTextShine{
+            0%{background-position:100% 0}
+            100%{background-position:-120% 0}
+        }
+
+        @media(prefers-reduced-motion:reduce){
+            #thinkingStage{animation:none;background-position:50% 0}
+        }
+
         .thinking-circle{
             width:30px;
             height:30px;
