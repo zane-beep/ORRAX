@@ -1719,8 +1719,9 @@ async function searchWeb(query) {
   if (!CLOUDFLARE_WEB_SEARCH_TOKEN || !CLOUDFLARE_ACCOUNT_ID) {
     throw new Error("WEB_SEARCH_NOT_CONFIGURED");
   }
+
   const response = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/websearch`,
+    `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/websearch/`,
     {
       method: "POST",
       headers: {
@@ -1729,13 +1730,22 @@ async function searchWeb(query) {
       },
       body: JSON.stringify({
         query: String(query || "").slice(0, 700),
+        provider: "ceramic",
         limit: 5,
         options: { gateway: { id: "orrax-search" } }
       })
     }
   );
+
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(`WEB_SEARCH_HTTP_${response.status}`);
+  if (!response.ok) {
+    const apiError = Array.isArray(data?.errors) ? data.errors[0] : null;
+    const code = apiError?.code ? String(apiError.code) : "";
+    const message = apiError?.message ? String(apiError.message).slice(0, 240) : "";
+    const detail = [code, message].filter(Boolean).join(": ");
+    throw new Error(`WEB_SEARCH_HTTP_${response.status}${detail ? " " + detail : ""}`);
+  }
+
   const items = Array.isArray(data?.items) ? data.items :
     Array.isArray(data?.result?.items) ? data.result.items : [];
   return items.filter(item => item?.title && item?.url).slice(0, 5).map(item => ({
