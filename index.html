@@ -2500,6 +2500,55 @@ function escapeHtml(text){
    THINKING LOADER
 ========================================================= */
 
+function updateThinkingStage(stage){
+    const label = document.getElementById("thinkingStage");
+    if(!label) return;
+    const stages = {
+        analysis: "ORRAX NEURAL PROCESSING",
+        search: "SEARCHING THE WEB",
+        sources: "ANALYZING SEARCH RESULTS",
+        search_unavailable: "LIVE SEARCH UNAVAILABLE · CONTINUING",
+        generating: "GENERATING RESPONSE"
+    };
+    label.textContent = stages[stage] || "ORRAX NEURAL PROCESSING";
+}
+
+async function readChatProgress(response){
+    const contentType = response.headers.get("content-type") || "";
+    if(!contentType.includes("text/event-stream")){
+        return await response.json().catch(()=>({}));
+    }
+    if(!response.body || !response.body.getReader){
+        throw new Error("Live response stream is not supported by this browser.");
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let result = null;
+    while(true){
+        const {value,done} = await reader.read();
+        if(done) break;
+        buffer += decoder.decode(value,{stream:true});
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() || "";
+        for(const frame of frames){
+            let eventName = "message";
+            let dataText = "";
+            for(const line of frame.split("\n")){
+                if(line.startsWith("event:")) eventName = line.slice(6).trim();
+                else if(line.startsWith("data:")) dataText += line.slice(5).trim();
+            }
+            if(!dataText) continue;
+            let payload;
+            try{ payload = JSON.parse(dataText); }catch(e){ continue; }
+            if(eventName === "progress") updateThinkingStage(payload.stage);
+            else if(eventName === "result") result = payload;
+        }
+    }
+    if(!result) throw new Error("The AI response stream ended unexpectedly.");
+    return result;
+}
+
 function showThinking(){
 
     removeThinking();
@@ -2530,7 +2579,7 @@ function showThinking(){
             <div class="thinking-circle">
                 <div class="thinking-x">×</div>
             </div>
-            <span>ORRAX NEURAL PROCESSING</span>
+            <span id="thinkingStage">ORRAX NEURAL PROCESSING</span>
         </div>
     `;
 
@@ -3198,17 +3247,16 @@ async function sendMessage(){
                         history:
                             getCurrentChatHistory(),
                         attachments:
-                            attachmentPayload(attachments,false)
+                            attachmentPayload(attachments,false),
+                        streamProgress:true
                     })
                 }
             );
 
         const data =
-            await response
-                .json()
-                .catch(()=>({}));
+            await readChatProgress(response);
 
-        if(!response.ok){
+        if(!response.ok || data?.code){
 
             const error =
                 new Error(
