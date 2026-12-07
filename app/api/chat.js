@@ -4,7 +4,7 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(204).end();
   try {
     const headers = {"Content-Type":"application/json"};
-    for (const key of ["authorization","x-orrax-client-id","x-forwarded-for"]) if (req.headers[key]) headers[key]=req.headers[key];
+    for (const key of ["authorization","x-orrax-client-id","x-forwarded-for","cookie"]) if (req.headers[key]) headers[key]=req.headers[key];
     const upstream = await fetch("https://orrax.vercel.app/api/chat", {method:"POST",headers,body:JSON.stringify(req.body || {})});
     const body = await upstream.text();
     res.setHeader("Content-Type",upstream.headers.get("content-type") || "application/json");
